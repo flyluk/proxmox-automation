@@ -1,41 +1,70 @@
-# Kubernetes Monitoring Setup
+# Kubernetes Lab Setup
 
-Complete observability stack for Kubernetes with Grafana (metrics) and OpenSearch (logs).
+Observability, host monitoring, LAN DNS, reverse proxy, and shop-demo load testing for the MicroK8s cluster.
 
 ## Quick Start
 
-### 1. Install Metrics Collection (Prometheus + Grafana)
+### 1. Install the cluster monitoring stack
 ```bash
-./install-metrics-exporter.sh
+./install-k8s-monitoring.sh
 ```
 
-Access Grafana:
+This installs Prometheus + Grafana, OpenSearch, and Fluent Bit, then exposes Grafana and OpenSearch Dashboards with LoadBalancer IPs.
+
+Grafana:
 ```bash
-kubectl port-forward -n monitoring svc/kube-prometheus-grafana 3000:80
+kubectl get svc -n monitoring kube-prometheus-grafana
+# http://<EXTERNAL-IP>  or  http://grafana.test.local
 ```
 Login: `admin` / Get password with:
 ```bash
 kubectl get secret -n monitoring kube-prometheus-grafana -o jsonpath='{.data.admin-password}' | base64 -d
 ```
 
-### 2. Install Log Collection (OpenSearch + Fluent Bit)
+OpenSearch Dashboards:
 ```bash
+kubectl get svc -n opensearch opensearch-dashboards
+# http://<EXTERNAL-IP>:5601  or  http://opensearch-dashboards.test.local:5601
+```
+Login: `admin` / `Strong_password1`
+
+You can also install the pieces separately:
+```bash
+./install-metrics-exporter.sh
 ./install-opensearch-helm.sh
 ./install-fluent-bit.sh
 ```
 
-Access OpenSearch Dashboards:
+Prometheus stores metrics locally. The remote-write receiver and native histograms are enabled so k6 can send results into Prometheus.
+
+### 2. Monitor an external host (optional)
 ```bash
-kubectl port-forward -n opensearch svc/opensearch-dashboards 5601:5601
+./install-host-monitoring.sh 192.168.1.17 dev-vm1
 ```
-Login: `admin` / `Strong_password1`
+
+This installs Node Exporter, cAdvisor, and host Fluent Bit, then adds the host to Prometheus scraping.
+
+### 3. LAN DNS and reverse proxy (optional)
+```bash
+kubectl apply -f dns/
+kubectl apply -f reverse-proxy/
+```
+
+CoreDNS answers on `192.168.1.176:53`. nginx shares that address on ports 80 and 443, and is also published on `192.168.1.172`. See [`dns/README.md`](dns/README.md) and [`reverse-proxy/README.md`](reverse-proxy/README.md).
 
 ## Architecture
 
 ```
 K8s Cluster
 ├── Prometheus → Grafana (CPU/RAM/Network metrics)
-└── Fluent Bit → OpenSearch (Application logs)
+├── Fluent Bit → OpenSearch (Application logs)
+├── CoreDNS (LAN DNS on 192.168.1.176)
+└── nginx reverse proxy (HTTP/HTTPS)
+
+External host (for example dev-vm1)
+├── Node Exporter → Prometheus
+├── cAdvisor → Prometheus
+└── Fluent Bit → OpenSearch
 ```
 
 ## Grafana Dashboards
@@ -48,10 +77,13 @@ Import pre-built dashboards:
    - **15762** - Kubernetes / Views / Pods
    - **6417** - Kubernetes Cluster (Prometheus)
    - **13770** - Kubernetes Cluster Monitoring
+   - **14282** - cAdvisor Exporter (Docker containers)
+   - **19665** - k6 Prometheus
+   - **18030** - k6 Prometheus (native histograms)
 3. Select **Prometheus** as data source
 4. Click **Import**
 
-See: `recommended-dashboards.md` for details
+See: `../docs/recommended-dashboards.md` and [`docker-dashboards.md`](docker-dashboards.md)
 
 ## OpenSearch Dashboards
 
@@ -61,7 +93,48 @@ Create index pattern for logs:
 3. Time field: `@timestamp`
 4. Go to **Discover** to view logs
 
-See: `create-log-visualizations.md` for dashboard creation
+Host logs use `log_source: host`. Docker logs also include `container_name`.
+
+See: `../docs/create-log-visualizations.md` for dashboard creation
+
+## Shop Demo + k6 Load Testing
+
+Deploy a sample login + shopping cart app and run Grafana k6 performance tests against it. The app source lives in the sibling `shop-demo` directory (`../../shop-demo` from this folder).
+
+### Deploy the app
+
+```bash
+# Requires nfs-storage StorageClass
+./install-shop-demo.sh
+```
+
+Creates namespace `shop-demo` with PostgreSQL, FastAPI API, and React web UI.
+
+Demo login: `demo@shop.local` / `demo1234`
+
+### Enable k6 → Prometheus → Grafana
+
+```bash
+./patch-prometheus-for-k6.sh   # one-time: enable remote write receiver
+./install-k6-operator.sh       # one-time: install k6 Operator
+```
+
+### Run load tests
+
+```bash
+./run-k6-shop-test.sh smoke    # 1 VU, 30s sanity check
+./run-k6-shop-test.sh load     # ramp to 50 VUs, login + cart flow
+```
+
+Import k6 Grafana dashboards: **19665** (standard), **18030** (native histograms).
+
+See `../../shop-demo/README.md` for full details.
+
+### Teardown
+
+```bash
+./uninstall-shop-demo.sh
+```
 
 ## Useful Queries
 
@@ -109,17 +182,29 @@ log: *restart* OR log: *Restarting*
 log: *CrashLoopBackOff* OR log: *Back-off*
 ```
 
+**Host Docker logs:**
+```
+log_source: "host" AND log_type: "docker"
+```
+
 ## Troubleshooting
 
 ### Grafana shows N/A
 - Check Prometheus is running: `kubectl get pods -n monitoring | grep prometheus`
 - Verify data source: Grafana → Configuration → Data Sources → Prometheus
+- Repair the data source URL: `./fix-grafana-prometheus-datasource.sh`
 - Use compatible dashboards (15760, 6417, 13770)
 
 ### OpenSearch logs not appearing
 - Check Fluent Bit: `kubectl get pods -n kube-system -l app.kubernetes.io/name=fluent-bit`
 - Check logs: `kubectl logs -n kube-system -l app.kubernetes.io/name=fluent-bit --tail=20`
 - Verify index exists: OpenSearch → Management → Index Patterns
+
+### Host Fluent Bit not working
+```bash
+sudo systemctl status fluent-bit
+./fix-host-fluent-bit.sh
+```
 
 ### SSL Errors in Logs
 - Harmless - services are working
@@ -129,36 +214,57 @@ log: *CrashLoopBackOff* OR log: *Back-off*
 
 | Script | Purpose |
 |--------|---------|
+| `install-k8s-monitoring.sh` | Install Prometheus, Grafana, OpenSearch, and Fluent Bit |
 | `install-metrics-exporter.sh` | Install Prometheus + Grafana |
 | `install-opensearch-helm.sh` | Install OpenSearch |
 | `install-fluent-bit.sh` | Install log collector |
 | `setup-grafana-datasource.sh` | Configure Prometheus data source |
 | `import-k8s-dashboards.sh` | Import Grafana dashboards |
 | `fix-grafana-dashboards.sh` | Get Grafana password |
+| `fix-grafana-prometheus-datasource.sh` | Repair Grafana Prometheus data source URL |
 | `disable-prometheus-remote-write.sh` | Stop Prometheus → OpenSearch |
+| `install-host-monitoring.sh` | Install host metrics, Docker metrics, and host logs |
+| `install-host-metrics-exporter.sh` | Install Node Exporter on the host |
+| `install-docker-exporter.sh` | Run cAdvisor for Docker metrics |
+| `install-host-log-collector.sh` | Install Fluent Bit on the host |
+| `add-host-to-prometheus.sh` | Scrape host Node Exporter from Prometheus |
+| `add-cadvisor-to-prometheus.sh` | Scrape host cAdvisor from Prometheus |
+| `fix-host-fluent-bit.sh` | Repair host Fluent Bit config |
+| `install-shop-demo.sh` | Deploy shop demo app (FastAPI + React + PostgreSQL) |
+| `uninstall-shop-demo.sh` | Remove shop demo namespace |
+| `patch-prometheus-for-k6.sh` | Enable Prometheus remote write for k6 |
+| `install-k6-operator.sh` | Install Grafana k6 Operator |
+| `run-k6-shop-test.sh` | Run smoke or load k6 test against shop demo |
 
 ## Documentation
 
-- `opensearch-vs-grafana-comparison.md` - Which tool to use
-- `k8s-metrics-dashboard-guide.md` - Grafana setup guide
-- `k8s-health-dashboard-guide.md` - Health monitoring
-- `recommended-dashboards.md` - Best Grafana dashboards
+- [`SETUP-GUIDE.md`](SETUP-GUIDE.md) - Cluster and host monitoring walkthrough
+- [`dns/README.md`](dns/README.md) - LAN CoreDNS
+- [`reverse-proxy/README.md`](reverse-proxy/README.md) - nginx reverse proxy and certificates
+- [`docker-dashboards.md`](docker-dashboards.md) - Docker/cAdvisor Grafana dashboards
+- `../docs/opensearch-vs-grafana-comparison.md` - Which tool to use
+- `../docs/k8s-metrics-dashboard-guide.md` - Grafana setup guide
+- `../docs/k8s-health-dashboard-guide.md` - Health monitoring
+- `../docs/recommended-dashboards.md` - Best Grafana dashboards
 - `fix-dashboard-queries.md` - Fix query errors
 
 ## Access URLs
 
 ```bash
 # Grafana (metrics)
-kubectl port-forward -n monitoring svc/kube-prometheus-grafana 3000:80
-# http://localhost:3000
+kubectl get svc -n monitoring kube-prometheus-grafana
+# http://grafana.test.local
 
 # OpenSearch Dashboards (logs)
-kubectl port-forward -n opensearch svc/opensearch-dashboards 5601:5601
-# http://localhost:5601
+kubectl get svc -n opensearch opensearch-dashboards
+# http://opensearch-dashboards.test.local:5601
 
 # Prometheus (raw metrics)
 kubectl port-forward -n monitoring svc/kube-prometheus-kube-prome-prometheus 9090:9090
 # http://localhost:9090
+
+# LAN DNS
+dig @192.168.1.176 grafana.test.local A +short
 ```
 
 ## Cleanup
@@ -172,4 +278,7 @@ kubectl delete namespace monitoring
 helm uninstall opensearch -n opensearch
 helm uninstall fluent-bit -n kube-system
 kubectl delete namespace opensearch
+
+# Remove shop demo
+./uninstall-shop-demo.sh
 ```

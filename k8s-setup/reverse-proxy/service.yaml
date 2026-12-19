@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx-reverse-proxy
+  namespace: edge
+  labels:
+    app: nginx-reverse-proxy
+  annotations:
+    metallb.universe.tf/address-pool: dns-addresspool
+    metallb.universe.tf/allow-shared-ip: lan-edge
+spec:
+  type: LoadBalancer
+  loadBalancerIP: 192.168.1.176
+  selector:
+    app: nginx-reverse-proxy
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+    - name: https
+      port: 443
+      targetPort: https

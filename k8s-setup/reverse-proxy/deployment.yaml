@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-reverse-proxy
+  namespace: edge
+  labels:
+    app: nginx-reverse-proxy
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: nginx-reverse-proxy
+  template:
+    metadata:
+      labels:
+        app: nginx-reverse-proxy
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: nginx-reverse-proxy
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: nginx
+          image: 192.168.1.11:30500/nginx:1.27-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+            - name: https
+              containerPort: 443
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: https
+              scheme: HTTPS
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: https
+              scheme: HTTPS
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nginx/conf.d/default.conf
+              subPath: default.conf
+              readOnly: true
+            - name: tls
+              mountPath: /etc/nginx/tls
+              readOnly: true
+            - name: tls-public
+              mountPath: /etc/nginx/tls-public
+              readOnly: true
+            - name: acme
+              mountPath: /var/www/acme/.well-known/acme-challenge
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: nginx-reverse-proxy
+        - name: tls
+          secret:
+            secretName: edge-tls
+        - name: tls-public
+          secret:
+            secretName: edge-tls-public
+        - name: acme
+          configMap:
+            name: edge-acme

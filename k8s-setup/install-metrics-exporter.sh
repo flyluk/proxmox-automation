@@ -12,25 +12,25 @@ helm repo update
 cat > prometheus-values.yaml <<EOF
 prometheus:
   prometheusSpec:
-    remoteWrite:
-      - url: "https://opensearch-cluster-master.opensearch.svc.cluster.local:9200/_prometheus/write"
-        basicAuth:
-          username:
-            name: opensearch-auth
-            key: username
-          password:
-            name: opensearch-auth
-            key: password
-        tlsConfig:
-          insecureSkipVerify: true
-EOF
+    remoteWrite: []
+    enableRemoteWriteReceiver: true
+    enableFeatures:
+      - native-histograms
 
-# Create secret for OpenSearch auth
-kubectl create secret generic opensearch-auth \
-  -n monitoring \
-  --from-literal=username=admin \
-  --from-literal=password=Strong_password1 \
-  --dry-run=client -o yaml | kubectl apply -f -
+grafana:
+  service:
+    type: LoadBalancer
+  sidecar:
+    dashboards:
+      enabled: true
+      SCProvider: true
+      env:
+        SKIP_TLS_VERIFY: "true"
+    datasources:
+      enabled: true
+      env:
+        SKIP_TLS_VERIFY: "true"
+EOF
 
 # Install kube-prometheus-stack
 helm upgrade --install kube-prometheus prometheus-community/kube-prometheus-stack \
@@ -38,8 +38,13 @@ helm upgrade --install kube-prometheus prometheus-community/kube-prometheus-stac
   --create-namespace \
   -f prometheus-values.yaml
 
-echo "✓ Prometheus installed - Metrics will be sent to OpenSearch"
+echo "✓ Prometheus installed - Metrics stored locally"
 echo ""
 echo "Access Grafana:"
-echo "  kubectl port-forward -n monitoring svc/kube-prometheus-grafana 3000:80"
-echo "  Login: admin / prom-operator"
+GRAFANA_IP=$(kubectl get svc -n monitoring kube-prometheus-grafana -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || true)
+if [ -n "${GRAFANA_IP}" ]; then
+  echo "  http://${GRAFANA_IP}"
+else
+  echo "  kubectl get svc -n monitoring kube-prometheus-grafana  # wait for EXTERNAL-IP"
+fi
+echo "  Login: admin / $(kubectl get secret -n monitoring kube-prometheus-grafana -o jsonpath='{.data.admin-password}' 2>/dev/null | base64 -d || echo 'prom-operator')"

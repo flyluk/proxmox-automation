@@ -22,6 +22,7 @@ Collection of bash scripts for automating Proxmox VE operations including VM cre
 - `install-kubectl.sh` - Installs kubectl CLI tool
 - `install-helm.sh` - Installs Helm package manager
 - `get-kubeconfig.sh` - Retrieves kubeconfig from MicroK8s VM for local kubectl access
+- `k8s-setup/` - Cluster monitoring, host exporters, LAN DNS, reverse proxy, and shop-demo load tests. See `k8s-setup/README.md`
 
 ### Storage Setup Scripts
 - `setup-local-path-storage.sh` - Sets up local-path-provisioner (simplest, no shared storage)
@@ -86,7 +87,17 @@ This script will:
 
 See `STORAGE-OPTIONS-COMPARISON.md` for detailed comparison.
 
-### 5. Add GPU to VM (Optional)
+### 5. Setup cluster monitoring, DNS, and lab apps
+```bash
+cd k8s-setup
+./install-k8s-monitoring.sh
+kubectl apply -f dns/
+kubectl apply -f reverse-proxy/
+```
+
+See `k8s-setup/README.md` for host monitoring, shop demo, and k6 load tests.
+
+### 6. Add GPU to VM (Optional)
 ```bash
 ./add-gpu-to-vm.sh <vmid>
 ```
@@ -124,6 +135,8 @@ Run scripts with appropriate parameters as documented in each file.
 - `ISCSI-SETUP-GUIDE.md` - iSCSI storage setup with Democratic CSI
 - `PROXMOX-ISCSI-DETAILED-GUIDE.md` - Detailed Proxmox iSCSI target configuration
 - `TRUENAS-COMPLETE-SETUP.md` - Complete TrueNAS setup for enterprise storage
+- `k8s-setup/README.md` - Cluster monitoring, LAN DNS, reverse proxy, and shop demo
+- `k8s-setup/SETUP-GUIDE.md` - Step-by-step cluster and host monitoring setup
 
 ## Features
 
@@ -132,6 +145,7 @@ Run scripts with appropriate parameters as documented in each file.
 - **PCI Mapping**: Automatic GPU detection and PCI device mapping
 - **VM GPU Support**: Full GPU passthrough with driver and Docker installation
 - **Kubernetes Integration**: Complete MicroK8s cluster setup with storage
+- **Lab Observability**: Prometheus, Grafana, OpenSearch, host metrics, LAN DNS, and reverse proxy
 - **Multiple Storage Options**: Local, NFS, Proxmox CSI, iSCSI, and TrueNAS support
 - **Error Handling**: Comprehensive validation and retry logic
 - **Idempotent**: Safe to run multiple times, skips already completed steps

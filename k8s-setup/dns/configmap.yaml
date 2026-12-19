@@ -1,0 +1,96 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lan-dns-config
+  namespace: dns
+data:
+  Corefile: |
+    test.local:53 {
+        errors
+        log
+        file /etc/coredns/test.local.db
+    }
+
+    1.168.192.in-addr.arpa:53 {
+        errors
+        log
+        file /etc/coredns/1.168.192.in-addr.arpa.db
+    }
+
+    .:53 {
+        errors
+        health {
+            lameduck 5s
+        }
+        ready
+        log . {
+            class error
+        }
+        cache 30
+        forward . 192.168.1.1
+        loop
+        reload
+    }
+  test.local.db: |
+    $TTL 60
+    @   IN SOA  ns1.test.local. hostmaster.test.local. (
+            2026121804 ; serial
+            3600       ; refresh
+            600        ; retry
+            86400      ; expire
+            60         ; minimum
+        )
+        IN NS   ns1.test.local.
+
+    ns1                     IN A    192.168.1.176
+    dns                     IN A    192.168.1.176
+    gateway                 IN A    192.168.1.1
+    proxmox                 IN A    192.168.1.100
+    microk8s-vm1            IN A    192.168.1.11
+    microk8s-vm2            IN A    192.168.1.12
+    microk8s-vm3            IN A    192.168.1.13
+    microk8s-vm4            IN A    192.168.1.14
+    microk8s-vm5            IN A    192.168.1.15
+    microk8s-vm6            IN A    192.168.1.16
+    dev-vm1                 IN A    192.168.1.17
+    opensearch              IN A    192.168.1.50
+    opensearch-dashboards   IN A    192.168.1.51
+    grafana                 IN A    192.168.1.52
+    shop-demo               IN A    192.168.1.53
+    prometheus              IN A    192.168.1.54
+    insurance               IN A    192.168.1.55
+    product-portal          IN A    192.168.1.56
+    simpleqa                IN A    192.168.1.176
+    policyholder-portal     IN A    192.168.1.58
+    simpleqa.dev-vm1        IN A    192.168.1.176
+    proxy                   IN A    192.168.1.176
+  1.168.192.in-addr.arpa.db: |
+    $TTL 60
+    @   IN SOA  ns1.test.local. hostmaster.test.local. (
+            2026121804 ; serial
+            3600       ; refresh
+            600        ; retry
+            86400      ; expire
+            60         ; minimum
+        )
+        IN NS   ns1.test.local.
+
+    1    IN PTR  gateway.test.local.
+    11   IN PTR  microk8s-vm1.test.local.
+    12   IN PTR  microk8s-vm2.test.local.
+    13   IN PTR  microk8s-vm3.test.local.
+    14   IN PTR  microk8s-vm4.test.local.
+    15   IN PTR  microk8s-vm5.test.local.
+    16   IN PTR  microk8s-vm6.test.local.
+    17   IN PTR  dev-vm1.test.local.
+    50   IN PTR  opensearch.test.local.
+    51   IN PTR  opensearch-dashboards.test.local.
+    52   IN PTR  grafana.test.local.
+    53   IN PTR  shop-demo.test.local.
+    54   IN PTR  prometheus.test.local.
+    55   IN PTR  insurance.test.local.
+    56   IN PTR  product-portal.test.local.
+    57   IN PTR  simpleqa.test.local.
+    58   IN PTR  policyholder-portal.test.local.
+    100  IN PTR  proxmox.test.local.
+    176  IN PTR  dns.test.local.

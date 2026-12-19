@@ -1,8 +1,13 @@
 prometheus:
   prometheusSpec:
     remoteWrite: []
+    enableRemoteWriteReceiver: true
+    enableFeatures:
+      - native-histograms
 
 grafana:
+  service:
+    type: LoadBalancer
   sidecar:
     dashboards:
       enabled: true

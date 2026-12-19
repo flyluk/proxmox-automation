@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: edge-acme
+  namespace: edge
+data:
+  placeholder: "acme"
