@@ -7,7 +7,7 @@ HTTP/HTTPS on that address is handled by the nginx reverse proxy in `../reverse-
 ## Apply
 
 ```bash
-kubectl apply -f /home/flyluk/development/proxmox-automation/k8s-setup/dns/
+/home/flyluk/development/proxmox-automation/k8s-setup/install-dns.sh
 ```
 
 ## Check

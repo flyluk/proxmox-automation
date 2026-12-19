@@ -91,8 +91,8 @@ See `STORAGE-OPTIONS-COMPARISON.md` for detailed comparison.
 ```bash
 cd k8s-setup
 ./install-k8s-monitoring.sh
-kubectl apply -f dns/
-kubectl apply -f reverse-proxy/
+./install-dns.sh
+./install-nginx.sh
 ```
 
 See `k8s-setup/README.md` for host monitoring, shop demo, and k6 load tests.

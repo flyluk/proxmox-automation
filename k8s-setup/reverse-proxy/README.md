@@ -18,10 +18,10 @@ The local names keep the self-signed certificate in Secret `edge/edge-tls`.
 ## Apply
 
 ```bash
-kubectl apply -f /home/flyluk/development/proxmox-automation/k8s-setup/reverse-proxy/
+/home/flyluk/development/proxmox-automation/k8s-setup/install-nginx.sh
 ```
 
-The TLS Secrets `edge/edge-tls` and `edge/edge-tls-public` must exist before the Deployment can start.
+The install script creates self-signed Secrets `edge/edge-tls` and `edge/edge-tls-public` if they are missing, so the Deployment can start.
 ConfigMap `edge/edge-acme` holds HTTP-01 challenge files for Let's Encrypt.
 
 ## Certificates
