@@ -31,3 +31,9 @@ kubectl -n dns rollout restart deploy/lan-dns
 ```
 
 The previous DNS host must stay offline. Two machines answering on `192.168.1.176` will conflict.
+
+## Public resolver
+
+`192.168.1.176` is the LAN CoreDNS Service. The public address `59.148.88.164` is a separate resolver and is not managed by `install-dns.sh`.
+
+See [`public-resolver-policy.md`](public-resolver-policy.md) for the required public DNS policy and the `restrict-public-resolver.sh` apply steps.

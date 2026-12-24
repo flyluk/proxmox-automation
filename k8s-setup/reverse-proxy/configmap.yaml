@@ -5,6 +5,13 @@ metadata:
   namespace: edge
 data:
   default.conf: |
+    map $request_method $simpleqa_post_limit_key {
+        default "";
+        POST $binary_remote_addr;
+    }
+    limit_req_zone $binary_remote_addr zone=simpleqa_login:10m rate=10r/m;
+    limit_req_zone $simpleqa_post_limit_key zone=simpleqa_unauth_post:10m rate=20r/s;
+
     upstream simpleqa_k8s {
         server 192.168.1.57:443;
     }
@@ -64,9 +71,34 @@ data:
         ssl_certificate_key /etc/nginx/tls/tls.key;
         ssl_protocols       TLSv1.2 TLSv1.3;
 
+        # Matches SimpleQA max_attachment_bytes (50 MiB).
         client_max_body_size 50m;
 
+        if ($uri ~* "[\x00-\x1f]") {
+            return 400;
+        }
+
+        location ~* ^/(issue-api|test-api)/metrics(/|$) {
+            return 404;
+        }
+
+        location = /issue-api/auth/login {
+            limit_req zone=simpleqa_login burst=5 nodelay;
+            proxy_pass https://simpleqa_k8s;
+            proxy_http_version 1.1;
+            proxy_ssl_verify off;
+            proxy_ssl_server_name on;
+            proxy_ssl_name simpleqa.dev-vm1.test.local;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header Connection "";
+            proxy_read_timeout 60s;
+        }
+
         location / {
+            limit_req zone=simpleqa_unauth_post burst=40 nodelay;
             proxy_pass https://simpleqa_k8s;
             proxy_http_version 1.1;
             proxy_ssl_verify off;
@@ -90,9 +122,34 @@ data:
         ssl_certificate_key /etc/nginx/tls-public/tls.key;
         ssl_protocols       TLSv1.2 TLSv1.3;
 
+        # Matches SimpleQA max_attachment_bytes (50 MiB).
         client_max_body_size 50m;
 
+        if ($uri ~* "[\x00-\x1f]") {
+            return 400;
+        }
+
+        location ~* ^/(issue-api|test-api)/metrics(/|$) {
+            return 404;
+        }
+
+        location = /issue-api/auth/login {
+            limit_req zone=simpleqa_login burst=5 nodelay;
+            proxy_pass https://simpleqa_k8s;
+            proxy_http_version 1.1;
+            proxy_ssl_verify off;
+            proxy_ssl_server_name on;
+            proxy_ssl_name simpleqa.dev-vm1.test.local;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header Connection "";
+            proxy_read_timeout 60s;
+        }
+
         location / {
+            limit_req zone=simpleqa_unauth_post burst=40 nodelay;
             proxy_pass https://simpleqa_k8s;
             proxy_http_version 1.1;
             proxy_ssl_verify off;

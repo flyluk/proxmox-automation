@@ -137,6 +137,8 @@ Run scripts with appropriate parameters as documented in each file.
 - `TRUENAS-COMPLETE-SETUP.md` - Complete TrueNAS setup for enterprise storage
 - `k8s-setup/README.md` - Cluster monitoring, LAN DNS, reverse proxy, and shop demo
 - `k8s-setup/SETUP-GUIDE.md` - Step-by-step cluster and host monitoring setup
+- `k8s-setup/dns/public-resolver-policy.md` - Public DNS policy for flyluk.com
+- `k8s-setup/reverse-proxy/README.md` - nginx reverse proxy, request limits, and certificates
 
 ## Features
 

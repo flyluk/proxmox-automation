@@ -50,7 +50,9 @@ This installs Node Exporter, cAdvisor, and host Fluent Bit, then adds the host t
 ./install-nginx.sh
 ```
 
-CoreDNS answers on `192.168.1.176:53`. nginx shares that address on ports 80 and 443, and is also published on `192.168.1.172`. See [`dns/README.md`](dns/README.md) and [`reverse-proxy/README.md`](reverse-proxy/README.md).
+CoreDNS answers on `192.168.1.176:53`. nginx shares that address on ports 80 and 443, and is also published on `192.168.1.172`. Re-running `./install-nginx.sh` restarts nginx so ConfigMap changes take effect.
+
+The SimpleQA proxy limits login and POST rates, hides `/issue-api/metrics` and `/test-api/metrics`, and rejects bodies larger than 50 MiB. See [`dns/README.md`](dns/README.md), [`dns/public-resolver-policy.md`](dns/public-resolver-policy.md), and [`reverse-proxy/README.md`](reverse-proxy/README.md).
 
 ## Architecture
 
@@ -231,6 +233,7 @@ sudo systemctl status fluent-bit
 | `add-cadvisor-to-prometheus.sh` | Scrape host cAdvisor from Prometheus |
 | `fix-host-fluent-bit.sh` | Repair host Fluent Bit config |
 | `install-dns.sh` | Install LAN CoreDNS on 192.168.1.176 |
+| `dns/restrict-public-resolver.sh` | Restrict the public dnsmasq resolver on 59.148.88.164 |
 | `install-nginx.sh` | Install nginx reverse proxy on 192.168.1.176 and 192.168.1.172 |
 | `install-shop-demo.sh` | Deploy shop demo app (FastAPI + React + PostgreSQL) |
 | `uninstall-shop-demo.sh` | Remove shop demo namespace |
@@ -242,7 +245,8 @@ sudo systemctl status fluent-bit
 
 - [`SETUP-GUIDE.md`](SETUP-GUIDE.md) - Cluster and host monitoring walkthrough
 - [`dns/README.md`](dns/README.md) - LAN CoreDNS
-- [`reverse-proxy/README.md`](reverse-proxy/README.md) - nginx reverse proxy and certificates
+- [`dns/public-resolver-policy.md`](dns/public-resolver-policy.md) - Public DNS policy for flyluk.com
+- [`reverse-proxy/README.md`](reverse-proxy/README.md) - nginx reverse proxy, request limits, and certificates
 - [`docker-dashboards.md`](docker-dashboards.md) - Docker/cAdvisor Grafana dashboards
 - `../docs/opensearch-vs-grafana-comparison.md` - Which tool to use
 - `../docs/k8s-metrics-dashboard-guide.md` - Grafana setup guide

@@ -73,7 +73,8 @@ kubectl apply -f "${PROXY_DIR}/service.yaml"
 kubectl apply -f "${PROXY_DIR}/service-router.yaml"
 
 echo ""
-echo "Step 5/5: Waiting for nginx to become ready..."
+echo "Step 5/5: Restarting nginx so ConfigMap changes take effect..."
+kubectl -n edge rollout restart deployment/nginx-reverse-proxy
 kubectl rollout status deployment/nginx-reverse-proxy -n edge --timeout=180s
 
 echo ""
